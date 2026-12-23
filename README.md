@@ -2,6 +2,8 @@
 
 在《逃离塔科夫》的破冰船上，逐层查看 AI 出生点、巡逻路线和战斗判定框。你可以从四楼沿楼梯往下走，在碰到刷新框的瞬间停下，对照厨房、三楼房间和四楼各点的选点结果。
 
+**[在线打开地图](https://michael4598llj.github.io/icebreaker-ai-map/)** · [四楼下楼实走](https://michael4598llj.github.io/icebreaker-ai-map/#drive) · [轮机舱调动](https://michael4598llj.github.io/icebreaker-ai-map/#drive-3620)
+
 ## 下载后打开
 
 **[下载地图 ZIP](https://github.com/Michael4598llj/icebreaker-ai-map/archive/refs/heads/main.zip)**，也可以在仓库首页点 **Code → Download ZIP**。
