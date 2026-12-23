@@ -115,6 +115,15 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:12p
 #fallback button{pointer-events:auto}#fallback .link{color:var(--teal);min-height:28px}
 #meshStatus{position:absolute;left:50%;transform:translateX(-50%);bottom:121px;pointer-events:none;z-index:3;padding:4px 11px;font-size:12px;white-space:nowrap;color:#bce6e8;font-variant-numeric:tabular-nums}
 #quality{width:auto;flex:1}#qualityRow{margin:10px 0 0}
+#displayPanel{position:absolute;top:62px;right:16px;z-index:6;width:min(294px,calc(100% - 22px));max-height:calc(100% - 72px);overflow:auto;padding:13px 14px;background:#0c1b29fa;box-shadow:0 8px 24px #02101c66}
+#displayPanel .head{min-height:28px}#displayPanel p{font-size:12px;line-height:1.6;margin:6px 0 9px}
+#displayPanel small{color:#9cd6d6;font-variant-numeric:tabular-nums}
+#densityButtons{display:flex;gap:4px;margin-top:7px}#densityButtons button{flex:1;padding:5px 0;min-height:32px}
+#displayPanel .pair{border-top:1px solid #284052;padding-top:10px}
+#easeRow{margin-top:10px}
+#displayShortcut{margin-top:6px}
+#toolbar #displayToggle[aria-expanded=true]{background:#173b41;color:var(--teal)}
+@media(max-width:820px){#displayPanel{top:47px;right:6px;max-height:calc(100% - 54px)}}
 @media(max-width:1000px){#meshStatus{bottom:67px}}
 #shell.driving #meshStatus{bottom:135px}
 #mini{bottom:78px;left:50%;transform:translateX(-50%);width:min(35%,340px);padding:5px 8px;opacity:.9;display:flex;align-items:center;gap:6px;font-size:10px;white-space:nowrap;color:#aaccdb}
@@ -164,6 +173,7 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:12p
 @media(max-height:500px) and (orientation:landscape){#shell{grid-template-columns:280px minmax(0,1fr);grid-template-rows:100%}aside{grid-row:1;grid-column:1}#collapse{display:none}#searchBar{padding-right:12px}#toolbar .hidePhone{display:none}#rail{max-height:calc(100% - 100px)}#regions{grid-template-columns:repeat(3,1fr)}#legend{grid-template-columns:1fr 1fr}.layer{font-size:11px;padding:4px}#results{max-height:70vh}}
 /* Walk simulation */
 #dock #drive{color:#84f3e0;background:#133637;border-color:#30645e}
+#dock #pan.active{color:#09272c;background:#80e4d1}
 #dock #drive.active,#dock #drive:hover{background:#235452;border-color:#62dac4}
 #walkPad{position:absolute;bottom:78px;left:80px;display:grid;grid-template-columns:repeat(3,33px);gap:3px;touch-action:none;user-select:none}
 #walkPad button{touch-action:none;background:#091c2ad9;border:1px solid #466072;color:#c4e4ef;box-shadow:0 2px 5px #03101e55;padding:0;font:600 13px/1 Consolas,monospace}
@@ -205,7 +215,7 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:12p
   #shell.driving #bearingBox{display:none}#shell.driving #toolStrip{gap:2px}#shell.driving #toolStrip button{padding:4px}
 }
 @media(max-width:510px){#height{display:none}#dock #drive span{display:none}#slice label{padding:0 2px}#dock .glass{gap:0}}
-@media(max-width:380px){#dock #pan{display:none}#shell.driving #toolStrip button{font-size:11px}}
+@media(max-width:380px){#dock button{padding-inline:3px}#toolbar button{padding-inline:3px}#shell.driving #toolStrip button{font-size:11px}}
 @media(max-height:470px) and (orientation:landscape){#walkPad{grid-template-columns:repeat(3,29px)}#walkPad button{min-height:28px}}
 </style>
 </head>
@@ -251,14 +261,7 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:12p
           <label><input id="surface" type="checkbox">导航网格</label>
         </div>
         <label><input id="onlyMatched" type="checkbox"><span id="matchHint"></span></label>
-        <label id="qualityRow" class="pair">画质
-          <select id="quality" aria-label="地图画质">
-            <option value="auto">自动 · 近看补细节</option>
-            <option value="fast">流畅 · 优先省电</option>
-            <option value="fine">精细 · 完整船体</option>
-            <option value="plan">简图 · 仅导航面</option>
-          </select>
-        </label>
+        <button class="link" id="displayShortcut">标注密度与画质</button>
       </section>
       <section>
         <div class="head"><h3>点位与判定框</h3><span class="small" id="found"></span></div>
@@ -283,7 +286,7 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:12p
         <select id="scenario">
           <option value="wedges">伟哥 · 三四层</option><option value="hides">黑狐 · 轮机舱</option>
           <option value="stern">船尾 · 停机坪上下</option><option value="T1">T1 · 前舱入口</option>
-          <option value="T2">T2 · 走廊</option><option value="T3">T3 · 炸药门口</option>
+          <option value="T2">T2 · 走廊</option><option value="T3">T3 · 中后段左侧 → 炸药门下</option>
           <option value="T4">T4 · 六楼入口与七楼</option><option value="">无事件条件 · exUSEC 等</option>
         </select>
         <div id="sizes"></div>
@@ -311,10 +314,26 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:12p
       <button id="side" title="侧视，查看高度差">侧视</button>
       <i></i>
       <button id="reset" title="复位当前视图 · Home" data-icon="reset"><span>复位</span></button>
+      <button id="displayToggle" data-icon="display" title="标注密度、画质与视角切换" aria-expanded="false" aria-controls="displayPanel"><span>显示</span></button>
       <button id="copyLink" title="复制当前地图定位链接" data-icon="link"></button>
       <button id="saveImage" class="hidePhone" title="保存当前视角为 PNG" data-icon="camera"></button>
       <button id="full" class="hidePhone" title="展开地图 · F" data-icon="expand"></button>
     </div>
+  </div>
+  <div class="glass" id="displayPanel" aria-label="地图显示" hidden>
+    <div class="head"><h3>标注密度</h3><button id="closeDisplay" class="icon" data-icon="close" title="收起显示设置"></button></div>
+    <div id="densityButtons" role="group" aria-label="标注密度"></div>
+    <p id="densityHint"></p>
+    <small id="densityCount"></small>
+    <label id="qualityRow" class="pair">画质
+      <select id="quality" aria-label="地图画质">
+        <option value="auto">自动 · 近看补细节</option>
+        <option value="fast">流畅 · 优先省电</option>
+        <option value="fine">精细 · 完整船体</option>
+        <option value="plan">简图 · 仅导航面</option>
+      </select>
+    </label>
+    <label id="easeRow"><input id="easeCamera" type="checkbox" checked>平滑切换视角</label>
   </div>
   <div id="rail" class="glass" aria-label="选择楼层"></div>
   <div id="toolStrip" class="glass" hidden></div>
@@ -328,7 +347,7 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:12p
     <svg id="bearing" viewBox="0 0 24 24"><path d="M12 1l8 21-8-5-8 5Z" fill="#80e6d733"/><path d="M12 1v16l-8 5Z" fill="currentColor"/></svg>船头
   </div>
   <div id="scale"></div>
-  <div id="mini" class="glass" title="点击纵向位置跳到相应区域">
+  <div id="mini" class="glass" title="亮框为当前视野，点击纵向位置定位">
     船尾<svg viewBox="0 0 184 36" preserveAspectRatio="none">
       <path fill="#2c4659" stroke="#66869b" stroke-width="1" d="M2 10 13 2h137q18 0 32 16-14 16-32 16H13L2 26Z"/>
       <path stroke="#56788d" stroke-width="1" d="M11 18h162M44 3v30M65 3v30M97 3v30M116 3v30M144 3v30"/>
@@ -361,8 +380,8 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:12p
 <dialog id="appHelp">
   <div class="head"><h2>读懂这张地图</h2><button id="closeHelp" class="icon" title="关闭" data-icon="close"></button></div>
   <p>先选区域和楼层，点一个标记看它的用途。右侧亮点标出当前区域有记录的楼层。3F 对应三层厨房，较低甲板直接标世界高度 Y，单位米。</p>
-  <p><strong>转动与平移</strong>　斜视下拖动旋转，右键或按住 Shift 拖动平移。俯视下直接拖动平移。滚轮和双指以指向位置缩放。</p>
-  <p><strong>画质</strong>　区域地图 → 地图图层 → 画质。自动模式根据缩放选择船体细节。平移和旋转时保持相同清晰度。手机发热时可选「流畅」。想看清栏杆和设备边缘，选「精细」。图形加速暂停时仍可在简图上实走。</p>
+  <p><strong>转动与平移</strong>　拖动旋转，转到正上方也能往回拖。右键或按住 Shift 拖动平移。点「俯视」会开启平移，点十字箭头或按 Esc 恢复旋转。滚轮和双指以指向位置缩放。</p>
+  <p><strong>画质</strong>　点右上角「显示」，调整画质和标注密度。全船出生点远景可点区名展开，返回键回到原视角。自动模式根据缩放选择船体细节。平移和旋转时保持相同清晰度。手机发热时可选「流畅」。想看清栏杆和设备边缘，选「精细」。图形加速暂停时仍可在简图上实走。</p>
   <div class="chips" id="examples">
     <button data-example="drive">四楼下楼实走</button><button data-example="trial">单人和三人站位</button><button data-example="eh">轮机舱视线</button>
     <button data-example="hides">黑狐在哪触发</button><button data-example="walk">厨房走到四层</button>
@@ -951,6 +970,9 @@ function makeDeckMotion(scene,buffer,body){
       let move=false
       for(const f of nearby(X,Y,Z)){
         if(!obstacle(f,X,Y,Z,open))continue
+        // At an uphill landing the capsule bottom is above the reference point.
+        // surface() still limits the actual rise to body.step.
+        if(Y>y+.000001&&f.y1<Y+body.center-body.height/2+body.step)continue
         const h=separation(f,X,Y,Z)
         const clearance=f.walk?r-body.skin:r
         if(h.d>=clearance-.00001)continue
@@ -1149,15 +1171,17 @@ function recordContacts(s,next,boxes,body,initial=false){
   for(const b of boxes){
     const interval=playerInterval(b,start,end,body,s.shape)
     if(!interval)continue
-    const repeat=s.locked.includes(b.id)
-    contacts.push({b,from:interval[0],to:interval[1],entered:!s.active.includes(b.id),repeat})
+    // Different entrances can send the same botEvent. Already activated rows ignore later sends.
+    const key=b.event&&!b.rules?.length?b.event:b.id
+    const repeat=s.locked.includes(key)
+    contacts.push({b,key,from:interval[0],to:interval[1],entered:!s.active.includes(b.id),repeat})
   }
   contacts.sort((x,y)=>x.from-y.from||contactPriority(y.b)-contactPriority(x.b)||x.b.id-y.b.id)
   const stop=s.auto&&contacts.find(t=>t.entered&&!t.repeat&&(contactPriority(t.b)>=3||t.b.id===s.goal))
   const at=stop?stop.from:1
   let recent=null,priority=0
   const active=[]
-  for(const {b,from,to,entered,repeat} of contacts){
+  for(const {b,key,from,to,entered,repeat} of contacts){
     if(from>at+1e-8)break
     if(to>=at-1e-8)active.push(b.id)
     if(!entered)continue
@@ -1165,7 +1189,7 @@ function recordContacts(s,next,boxes,body,initial=false){
     const event=b.rules?.find(rule=>s.mates.length+1>=rule.Min&&s.mates.length+1<=rule.Max)?.EventName||b.event
     const row={id:b.id,n:++s.serial,meters:s.meters+span*from,pos,event,initial,repeat}
     s.log.unshift(row)
-    if(!repeat&&(b.rules?.length||b.kind==='release'))s.locked.push(b.id)
+    if(!repeat&&(b.event||b.kind==='release'))s.locked.push(key)
     const score=repeat?1:contactPriority(b)+(b.id===s.goal?.5:0)
     if(score>priority){recent=row;priority=score}
   }
@@ -1508,7 +1532,7 @@ function symbolBatch(model){
     draw(renderer,camera,unit,light){
       if(!light&&!dots)return
       for(const obj of wires)obj.visible=light
-      if(dots)dots.material.uniforms.diameter.value=(clamp(.27/unit,2.4,4.5)*2+1.6)*renderer.getPixelRatio()
+      if(dots)dots.material.uniforms.diameter.value=(clamp(.27/unit,1.2,4.5)*2+1.6)*renderer.getPixelRatio()
       renderer.autoClear=false
       try{renderer.render(scene,camera)}finally{renderer.autoClear=true}
     },
@@ -1664,7 +1688,8 @@ function createMap(data,nav,actions){
   }
   quality.onchange=resetQuality
   let pose={center:[0,22,0],span:180,yaw:Math.PI/2,pitch:1.22}
-  let frame,view,hover=null,projected=[],labels=[],boxHits=[],pending=0
+  let frame,view,hover=null,projected=[],labels=[],boxHits=[],pending=0,transition=null
+  const destination=()=>transition?.to||pose
   const widths=new Map()
   const font='600 12px "Segoe UI","Microsoft YaHei",sans-serif'
   function size(){
@@ -1681,6 +1706,7 @@ function createMap(data,nav,actions){
     cx=left+availW/2;cy=top+availH/2
     overlay.width=Math.round(w*dpr);overlay.height=Math.round(h*dpr)
     ctx.setTransform(dpr,0,0,dpr,0,0)
+    if(transition){pose=transition.to;transition=null}
     if(frame)fitFrame()
     invalidate()
   }
@@ -1707,18 +1733,46 @@ function createMap(data,nav,actions){
     pose.center=unity(bounds.getCenter(new T.Vector3()).applyQuaternion(camera.quaternion))
     pose.span=Math.max(min, dims.x*pad, dims.y*pad*availW/availH)
   }
+  function changePose(next,animate){
+    const from=pose
+    transition=null
+    if(animate&&$('easeCamera').checked&&!$('loading')&&!view?.pick&&!view?.drive&&lastScene){
+      const turn=Math.atan2(Math.sin(next.yaw-from.yaw),Math.cos(next.yaw-from.yaw))
+      const delta=distance(next.center,from.center)/Math.max(next.span,from.span)
+      const travel=delta+Math.abs(turn)+Math.abs(next.pitch-from.pitch)+Math.abs(Math.log(next.span/from.span))
+      if(travel>.001)transition={from,to:next,turn,start:performance.now(),duration:Math.min(300,150+travel*65)}
+    }
+    if(!transition)pose=next
+    invalidate()
+  }
+  function advanceCamera(time){
+    const {from,to,turn,start,duration}=transition
+    const t=clamp((time-start)/duration,0,1),k=t*t*(3-2*t)
+    if(t>=1||!$('easeCamera').checked){pose=to;transition=null;return}
+    pose={center:mix(from.center,to.center,k),span:from.span*(to.span/from.span)**k,
+      yaw:from.yaw+turn*k,pitch:from.pitch+(to.pitch-from.pitch)*k}
+    invalidate()
+  }
+  function manualCamera(){
+    frame=null
+    transition=null
+  }
   function fit(points,options={}){
     if(!points.length)return
     frame={points,yaw:options.yaw??Math.PI/2,pitch:options.pitch??1.17,pad:options.pad??1.23,min:options.min??16}
+    const from=pose
     fitFrame()
-    invalidate()
+    const next=pose
+    pose=from
+    changePose(next,options.animate!==false)
+    if(transition)cameraPose()
   }
-  function setPose(next){frame=null;pose={...next};invalidate()}
+  function setPose(next,animate=false){frame=null;changePose({...next},animate)}
   function move(dx,dy,metersPerPixel=pose.span/availW){
     pose.center=unity(world(pose.center).add(new T.Vector3(-dx*metersPerPixel,dy*metersPerPixel,0).applyQuaternion(camera.quaternion)))
   }
   function zoom(ratio,x=cx,y=cy){
-    frame=null
+    manualCamera()
     const old=pose.span
     pose.span=clamp(old*ratio,2.8,Math.max(620,old))
     // A pinch can deliver several pointer events before the next animation frame.
@@ -1780,7 +1834,10 @@ function createMap(data,nav,actions){
   }
   function draw(time){
     pending=0
-    if(typeof time==='number')measureMotion(time)
+    if(typeof time==='number'){
+      if(transition)advanceCamera(time)
+      measureMotion(time)
+    }
     cameraPose()
     cutPlane.constant=view.cut
     floorPlane.constant=-view.low
@@ -1789,6 +1846,11 @@ function createMap(data,nav,actions){
   }
   const compass=Array.from($('bearing').children,p=>new Path2D(p.getAttribute('d')))
   function drawInstruments(){
+    const half=.5*unit*(availW*Math.abs(Math.sin(pose.yaw))+availH*Math.abs(Math.cos(pose.yaw))*Math.sin(pose.pitch))
+    const start=clamp(92+pose.center[2]-half,2,177),end=clamp(92+pose.center[2]+half,start+4,181)
+    const range=$('miniRange')
+    range.setAttribute('x',start.toFixed(1))
+    range.setAttribute('width',(end-start).toFixed(1))
     const scale=[.2,.5,1,2,5,10,20,50,100,200].find(n=>n/unit>=Math.min(58,w*.12))||200
     const length=scale/unit,bar=$('scale'),needle=$('bearing')
     const north=project(pose.center.map((v,i)=>i===2?v+1:v))
@@ -1873,6 +1935,7 @@ function createMap(data,nav,actions){
     ctx.strokeStyle='#ffbb8850';ctx.lineWidth=.7;ctx.stroke()
     ctx.restore()
   }
+  let captions=[]
   function drawLine(line){
     const pts=line.points.map(project), width=line.width||1.5
     if(line.outline)strokePath(pts,'#08121ede',width+3)
@@ -1884,6 +1947,7 @@ function createMap(data,nav,actions){
         ctx.save();ctx.font=font;ctx.textAlign='center';ctx.textBaseline='middle'
         const textWidth=ctx.measureText(line.caption).width+18
         const r={x:x-textWidth/2,y:y-13,w:textWidth,h:26}
+        captions.push(r)
         ctx.beginPath();ctx.roundRect(r.x,r.y,r.w,r.h,7)
         ctx.fillStyle='#092530';ctx.fill()
         ctx.strokeStyle=line.color;ctx.lineWidth=1;ctx.stroke()
@@ -1960,10 +2024,33 @@ function createMap(data,nav,actions){
     projected.push({x,y,b,box:true})
   }
   const markers=new Map()
+  let grouped=false,labelArea=0
+  const densityText=()=>`当前视野  ${projected.length} 个标记  ·  ${labels.length} 条标注  ·  ${(100*labelArea/(w*h)).toFixed(1)}% 面积`
+  function regionLabels(merged){
+    const groups=new Map()
+    for(const p of projected){
+      if(!p.b.categories)continue
+      const k=p.b.region
+      if(!groups.has(k))groups.set(k,[])
+      groups.get(k).push(p)
+    }
+    const result=[]
+    for(const [region,points] of groups){
+      if(points.length<2)continue
+      const members=points.map(p=>p.b),name=areaName(region)
+      const x=points.reduce((s,p)=>s+p.x,0)/points.length
+      const y=points.reduce((s,p)=>s+p.y,0)/points.length
+      const nearest=points.reduce((a,p)=>(p.x-x)**2+(p.y-y)**2<(a.x-x)**2+(a.y-y)**2?p:a)
+      for(const p of members)if(p!==hover)merged.add(p)
+      result.push({x:nearest.x,y:nearest.y,b:{members,region,label:name+' '+points.length,
+        hint:name+' · '+points.length+' 个出生点，点击展开',color:nearest.b.color}})
+    }
+    return result.sort((a,b)=>a.x-b.x)
+  }
   function drawPoint({x,y,b,box},building=false){
     const selected=b===view.selected, hot=selected||hover===b
     const color=b.color, ink='#06131ffe'
-    const dense=b.dense, r=hot?7:dense?clamp(.27/unit,2.4,4.5):b.small?4.3:6.2
+    const dense=b.dense, r=hot?7:dense?clamp(.27/unit,1.2,4.5):grouped&&b.categories?3.15:b.small?4.3:6.2
     if(moving&&lightMotion&&!hot&&!dense&&!box&&!building){
       const key=[b.kind,color,!!b.categories,r].join()
       let icon=markers.get(key)
@@ -2001,23 +2088,32 @@ function createMap(data,nav,actions){
   function drawLabel(item,occupied){
     const {x,y,b}=item, active=b===view.selected||b===hover
     if(!active&&(!view.labels||b.dense&&unit>.042||b.noLabel))return
-    const title=(item.title||b.label)+(b.inDerived===false?'*':'')
+    const sparse=view.density==='sparse',detail=view.density==='detail'
+    const brief=!active&&!detail&&b.event&&(w<650||sparse)
+    const name=brief?b.label.replace(' · 中后段左侧','').replace(' · 前舱下层',' 下').replace(' · 六楼',' ').replace(' · ',' ').replace('侧',''):item.title||b.label
+    const title=name+(b.inDerived===false?'*':'')
     if(!widths.has(title))widths.set(title,Math.ceil(ctx.measureText(title).width)+15)
     const bw=widths.get(title), bh=22
-    const space=w<650?5:8, right=w-(w<650?43:61)
+    const limited=!detail&&!active&&!b.members
+    if(limited&&labelArea+bw*bh>Math.max(3000,w*h*(sparse?.023:.06)))return
+    const space=w<650?5:8, right=w-space
     const test=(left,top)=>{
       const rect={x:clamp(left,space,right-bw),y:top,w:bw,h:bh}
-      if(rect.y<(w<650?41:60)||rect.y+bh>h-(w<650?45:49))return null
+      if(rect.y<space||rect.y+bh>h-space)return null
+      if(limited&&Math.hypot(rect.x+bw/2-x,rect.y+bh/2-y)>(sparse?36:55))return null
       if(occupied.some(r=>r.x<rect.x+bw+3&&r.x+r.w>rect.x-3&&r.y<rect.y+bh+3&&r.y+r.h>rect.y-3))return null
       return rect
     }
     let rect
-    const attempts=[[0,-27],[0,27],[bw/2+15,0],[-bw/2-15,0],[0,-54],[0,54],[bw/2+10,-30],[-bw/2-10,30],[0,-81],[0,81]]
+    const attempts=[[0,-27],[0,27],[bw/2+15,0],[-bw/2-15,0],[bw/2+8,-24],[-bw/2-8,24],[-bw/2-8,-24],[bw/2+8,24],[0,-54],[0,54]]
+    if(!limited)attempts.push([0,-81],[0,81],[bw/2+8,-56],[-bw/2-8,56],[0,-108],[0,108])
     for(const [dx,dy] of attempts){
       rect=test(x+dx-bw/2,y+dy-bh/2)
       if(rect)break
     }
-    if(!rect&&active)rect={x:clamp(x-bw/2,5,right-bw),y:clamp(y-40,49,h-72),w:bw,h:bh}
+    if(!rect&&active){
+      for(let d=27;d<h&&!rect;d+=27)rect=test(x-bw/2,y-d-bh/2)||test(x-bw/2,y+d-bh/2)
+    }
     if(!rect)return
     const tx=rect.x+bw/2,ty=rect.y+bh/2
     const color=b.color
@@ -2036,7 +2132,7 @@ function createMap(data,nav,actions){
       ctx.fillStyle=active?'#041722':color
       ctx.fillText(title,tx,ty+.3)
     }
-    labels.push({...rect,b});occupied.push(rect)
+    labels.push({...rect,b});occupied.push(rect);labelArea+=bw*bh
   }
   // Orthographic projection of the capsule's two hemispheres and vertical segment.
   function drawPlayer(s,occupied){
@@ -2128,14 +2224,18 @@ function createMap(data,nav,actions){
   function track(pos){
     if(!view?.player)return
     const q=project(offsetY(pos,.55))
-    if(Math.abs(q.x-cx)>availW*.25||Math.abs(q.y-cy)>availH*.23){
-      setPose({...pose,center:offsetY(pos,.55)})
+    const dx=q.x-cx,dy=q.y-cy,mx=availW*.25,my=availH*.23
+    if(Math.abs(dx)>mx||Math.abs(dy)>my){
+      manualCamera()
+      move(clamp(dx,-mx,mx)-dx,clamp(dy,-my,my)-dy)
+      invalidate()
     }else if(!pending)paintPlayer()
   }
   function drawSymbols(){
     if(!view)return
     ctx.clearRect(0,0,w,h);ctx.lineJoin='round';ctx.lineCap='round'
-    projected=[];labels=[];boxHits=[]
+    projected=[];labels=[];boxHits=[];captions=[];labelArea=0
+    grouped=view.overview&&view.labels&&view.density!=='detail'&&unit>(view.density==='sparse'?.105:.145)
     if(simplified())drawPlan()
     for(const sphere of view.spheres)drawSphere(sphere)
     const batched=batch&&!simplified()
@@ -2162,13 +2262,14 @@ function createMap(data,nav,actions){
       }
     }
     const occupied=projected.filter(p=>!p.b.dense).map(p=>({x:p.x-6,y:p.y-6,w:12,h:12}))
+    occupied.push(...captions)
     paintPlayer(occupied)
     if(view.contact){
       const p=project(view.contact.pos)
       dot(p.x,p.y,12,'#41ffec30','#aaffff',2)
     }
     const frame=area.getBoundingClientRect()
-    for(const id of ['toolStrip','mini','mapHeader','bearingBox','scale','fallback','walkPad']){
+    for(const id of ['toolStrip','mini','mapHeader','rail','dock','bearingBox','scale','fallback','walkPad']){
       const el=$(id)
       if(!el.hidden&&el.offsetWidth){
         const rect=el.getBoundingClientRect()
@@ -2177,6 +2278,7 @@ function createMap(data,nav,actions){
     }
     ctx.font=font;ctx.textAlign='center';ctx.textBaseline='middle'
     let denseLabels=0
+    if(grouped)for(const p of regionLabels(merged))drawLabel(p,occupied)
     for(const p of projected){
       if(merged.has(p.b)||(p.b.dense&&p.b!==hover&&rank(p.b)>=0&&++denseLabels>45))continue
       drawLabel(p,occupied)
@@ -2193,6 +2295,7 @@ function createMap(data,nav,actions){
       drawPoint(p)
     }
     boxHits.sort((a,b)=>a.area-b.area)
+    if(!$('displayPanel').hidden&&$('densityCount').textContent!==densityText())$('densityCount').textContent=densityText()
     drawInstruments()
   }
 
@@ -2250,12 +2353,14 @@ function createMap(data,nav,actions){
   }
   overlay.oncontextmenu=e=>e.preventDefault()
   overlay.onpointerdown=e=>{
+    if(e.pointerType==='mouse')pointers.delete(e.pointerId)
     if(pointers.size>=2)return
+    if(transition)manualCamera()
     overlay.setPointerCapture(e.pointerId)
     const p=local(e)
     pointers.set(e.pointerId,p)
     if(pointers.size===1){
-      anchor={...p,pan:e.button!==0||e.shiftKey||pose.pitch>1.56||view.pan}
+      anchor={...p,pan:e.button!==0||e.shiftKey||view.pan}
       moved=false
     }else moved=true
     hideTip()
@@ -2269,7 +2374,7 @@ function createMap(data,nav,actions){
       return
     }
     if(!moved&&Math.hypot(p.x-anchor.x,p.y-anchor.y)<4)return
-    moved=true;frame=null
+    moved=true;manualCamera()
     overlay.style.cursor='grabbing'
     const before=pointers.size>1?pair():null
     pointers.set(e.pointerId,p)
@@ -2288,8 +2393,7 @@ function createMap(data,nav,actions){
   overlay.onpointerup=e=>{
     if(!pointers.has(e.pointerId))return
     const {x,y}=local(e)
-    pointers.delete(e.pointerId)
-    overlay.style.cursor=view.pick?'crosshair':'grab'
+    endPointer(e)
     if(moved||e.button!==0)return
     if(moving&&batch?.hasVolumes){
       // A tap can arrive during the short pause before the full hit paths return.
@@ -2299,7 +2403,20 @@ function createMap(data,nav,actions){
     if(view.pick)actions.ground(atFloor(x,y),picked.find(b=>b.categories))
     else actions.select(picked)
   }
-  overlay.onlostpointercapture=overlay.onpointercancel=e=>pointers.delete(e.pointerId)
+  function endPointer(e){
+    if(!pointers.delete(e.pointerId))return
+    if(pointers.size){anchor={...pointers.values().next().value,pan:true};moved=true}
+    else overlay.style.cursor=view.pick?'crosshair':'grab'
+  }
+  function clearPointers(){
+    pointers.clear()
+    moved=false
+    overlay.style.cursor=view?.pick?'crosshair':'grab'
+    hideTip()
+  }
+  overlay.onlostpointercapture=overlay.onpointercancel=endPointer
+  window.addEventListener('blur',clearPointers)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearPointers()})
   overlay.onpointerleave=hideTip
   overlay.onwheel=e=>{
     e.preventDefault();hideTip()
@@ -2310,13 +2427,14 @@ function createMap(data,nav,actions){
     if(e.key==='+'||e.key==='=')zoom(.8)
     else if(e.key==='-')zoom(1.25)
     else if(e.key.startsWith('Arrow')){
-      frame=null
+      manualCamera()
       move(({ArrowLeft:48,ArrowRight:-48})[e.key]||0,({ArrowUp:48,ArrowDown:-48})[e.key]||0)
       interact()
     }else return
     e.preventDefault()
   }
   function capture(title,sub){
+    if(transition){pose=transition.to;transition=null}
     moving=false
     area.classList.remove('moving')
     draw(true)
@@ -2340,7 +2458,8 @@ function createMap(data,nav,actions){
     return canvas.toDataURL('image/png')
   }
   function rotate(yaw,pitch){
-    setPose({...pose,yaw,pitch})
+    if(frame&&!view.drive)return fit(frame.points,{...frame,yaw,pitch})
+    setPose({...destination(),yaw,pitch},true)
   }
   initRenderer()
   size()
@@ -2348,13 +2467,16 @@ function createMap(data,nav,actions){
   window.addEventListener('resize',size)
   return {
     update,track,fit,setPose,rotate,zoom,capture,project,hit,atFloor,interact,
-    get pose(){return {...pose,center:pose.center.slice()}},
+    get pose(){const p=destination();return {...p,center:p.center.slice()}},
+    get fitted(){return !!frame},
     get plan(){return simplified()},
+    get densityText(){return densityText()},
     get labelCount(){return labels.length}
   }
 }
 
 const icons={
+  display:'M3 6h3m4 0h11M3 12h11m4 0h3M3 18h5m4 0h9M10 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM18 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM12 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
   person:'M16 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM5 13l2-4 5-2 3 5 5 1M12 8l-2 6 5 3 2 5M10 14l-2 4-4 3',
   eye:'M2 12Q12 -4 22 12Q12 28 2 12ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z',
   help:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9.5 9a2.5 2.5 0 1 1 4.1 2l-1.6 1.5v1M12 17h.01',
@@ -2418,7 +2540,7 @@ const zoneInfo={
   Korr_t2:['中段走廊','C1、C2 在走廊内。T2 判定在通道另一端。'],
   Inside_t4:['七楼内侧','I1、I2 位于七楼，T4 的两个触发框都在六楼。'],
   Rooms:['七楼房间','R1–R3 与七楼内侧 I 组分开登记。'],
-  Outside_t3:['炸药门外侧','D1、D2 位于门旁较低的甲板，离炸药门交互点低约 2.7 米。'],
+  Outside_t3:['炸药门外侧','D1、D2 是同一个平台上的两个出生候选，相隔 3.21 米，比炸药门低约 2.7 米。D·P1、D·P2 是巡逻点。'],
   Mash_t1:['前舱机房','M 点在前舱下层，T1 的三个入口共用一个事件名。'],
   Front:['前舱下层','F 组在下层过道，和上方 U 组分开登记。'],
   Front2:['前舱上层','U 组在 F 组上方，Y 约 18.4 米。'],
@@ -2432,7 +2554,7 @@ const zoneTitle=z=>zoneInfo[z?.replace(/^BotZone/,'')]?.[0]||z||'未指定区域
 const roleNames={bossWedge:'伟哥 Wedge',bossKnight:'骑士 Knight',exUsec:'叛军 exUSEC',pmcBotBlackDiv:'黑色部队',
   bossBullyBlackDiv:'黑狐主位',followerBullyBlackDiv:'黑狐随从',assault:'普通 Scav'}
 const role=name=>roleNames[name]||name||'未知角色'
-const shortEvents={wedges:'伟哥',hides:'轮机舱黑狐',stern:'船尾增援',T1:'前舱入口',T2:'走廊',T3:'炸药门',T4:'六楼入口','':'无事件条件'}
+const shortEvents={wedges:'伟哥',hides:'轮机舱黑狐',stern:'船尾增援',T1:'前舱入口',T2:'走廊',T3:'炸药门下',T4:'六楼入口','':'无事件条件'}
 const boxTitles={3524:'伟哥 · 三层活动区',3640:'伟哥 · 四层活动区',3589:'伟哥 · 五层活动区',
   3533:'伏1 · 三层过道',3567:'伏2 · 厨房侧门',3649:'伏3 · 中央楼梯旁',3574:'轮机舱等待区',3654:'前舱等待区',
   3666:'船头解除等待',3687:'下层解除等待',3620:'轮机舱调动',3651:'伟哥刷新',3630:'黑狐刷新',3597:'船尾刷新',
@@ -2552,7 +2674,7 @@ const regions={
   corridor:['走廊','中段 · 走廊','C1、C2 属于 Korr_t2。T2 在过道另一端，两份内置波次表都没有匹配的 T2 增援。',[
     ['通道',4,-8,18.6,11,17,24,'spawn event patrol',1.3],
     ['门与通口',-1,0,17,9,31,29,'doorLink portal entrance',1.2,20.5]]],
-  door:['炸药门','炸药门 · 外侧','D 点在门的下方。T3 远在中后段左侧，炸药门旁还覆盖着伟哥的三层刷新判定。',[
+  door:['炸药门','炸药门 · 外侧','D1、D2 在门下方的平台。三人组对应的 T3 在约 41 米外的中后段左侧，队友经过也能触发。门口另有伟哥的刷新框。',[
     ['上下层',-1,-10,22,16,13,21,'spawn door patrol',.85,25.4],
     ['外侧平台',5,-10,21,15,15,19,'spawn patrol',1.26],
     ['门口',6,-8,23.8,20,18,24,'door event',1.2]]],
@@ -2623,7 +2745,7 @@ const tabName={map:'区域地图',waves:'波次',rules:'战斗判定'}
 const areaName=a=>regions[a][0]
 const trialZones=Object.keys(zoneInfo).map(s=>'BotZone'+s)
 const defaults=()=>({area:'wedge',variant:0,tab:'map',layers:[],more:false,matched:false,cut:79,iso:false,
-  surface:false,hull:true,labels:true,pan:false,source:'derived',event:'wedges',tier:0,wave:'all',
+  surface:false,hull:true,labels:true,density:'auto',pan:false,source:'derived',event:'wedges',tier:0,wave:'all',
   rule:'event',role:'bossWedge',selected:'',overlap:[],relation:'',mode:'',at:[],height:.9,eye:1.55,target:1.05,zone:trialZones[0],editPlayer:-1,testPoint:'',
   expanded:false,scope:'',showRange:false,walkFocus:-1})
 let state=defaults(), viewport, lastFrame, query='', candidates=[], resultIndex=0
@@ -2672,7 +2794,7 @@ function back(){
   if(!last){preset('wedge',0,false);return}
   state=last.state;searchIndex=null
   render(false)
-  viewport.setPose(last.pose)
+  viewport.setPose(last.pose,true)
   $('scroll').scrollTop=last.scroll
 }
 function choose(b,around=[],focus=false){
@@ -2683,6 +2805,11 @@ function choose(b,around=[],focus=false){
   state.selected=b.key
   state.overlap=unique([...b.same,...around].filter(p=>p!==b)).slice(0,15).map(p=>p.key)
   if(focus){
+    if(state.tab==='map'&&!state.mode&&state.area!=='all'&&state.area!==b.region&&Object.hasOwn(regions,b.region)){
+      state.area=b.region
+      state.variant=Math.max(0,regions[b.region][3].findIndex(v=>v[1]===deckFor(b.pos[1])))
+      state.layers=unique([...viewSpec()[7].split(' '),b.layer])
+    }
     state.relation='near'
     state.cut=autoCut([b])
     state.iso=false
@@ -2707,6 +2834,8 @@ function onPresetHeight(spec){
   return state.iso===(spec[1]>=0)&&Math.abs((spec[9]??deckCut(spec[1]))-state.cut)<.03
 }
 function setDeck(i){
+  const prev=currentDeck(),p=viewport.pose
+  if((i>=0&&i===prev||i<0&&!state.iso&&state.cut>=78.99)&&!driveActive())return
   if(driveActive()){
     pauseWalk(state.sim);state.sim.view='look'
   }
@@ -2718,14 +2847,13 @@ function setDeck(i){
       const recommended=followsPreset()
       state.variant=next
       if(recommended)state.layers=viewSpec()[7].split(' ')
-      state.cut=deckCut(i);state.iso=true
-      return render(true,false)
     }
   }
   if(state.mode&&state.at.length>1)state.walkFocus=-1
   state.cut=deckCut(i);state.iso=i>=0
   if(selected()&&!inSlice(selected()))clearSelection()
   render(false,false)
+  if(prev>=0&&i>=0&&prev!==i&&!state.mode)viewport.setPose({...p,center:offsetY(p.center,decks[i]-decks[prev])},true)
 }
 function currentDeck(){
   return state.iso?decks.findIndex((v,i)=>Math.abs(deckCut(i)-state.cut)<.03):-1
@@ -2775,15 +2903,19 @@ function emptyFloorHint(){
 function mapPanel(items){
   const [,,intro,specs]=regions[state.area]
   $('regions').innerHTML=Object.entries(regions).map(([key,v])=>btn(v[0],'area|'+key,state.area===key)).join('')
-  const current=onPresetHeight(viewSpec())
+  const current=onPresetHeight(viewSpec())&&followsPreset()
   $('views').innerHTML=specs.map(([name],i)=>btn(name,'preset|'+i,current&&state.variant===i)).join('')
-  const link=quickEvents[state.area]
-  const detail=current&&viewNotes[state.area]?.[viewSpec()[0]]
+  const t3=state.area==='below'&&viewSpec()[0]==='中后通道'||state.area==='door'&&viewSpec()[0]!=='门口'
+  const link=t3?'T3':state.area==='door'?'wedges':quickEvents[state.area]
+  const birth=items.length&&items.every(b=>b.categories)
+  const detail=state.area==='all'&&birth?'全船远景按区域汇总出生点。点区名放大，点菱形看单点。右上角「显示」可切换标注密度。':
+    !current&&state.layers.length===1&&state.layers[0]==='cover'?'紫点是掩体。放大后可查看编号，点选后能查看射击位置和邻近掩体。':
+    current&&viewNotes[state.area]?.[viewSpec()[0]]
   const helper=items.length||state.surface?'':emptyFloorHint()
   $('intro').innerHTML=helper+'<p>'+(detail||intro)+'</p><div class="chips">'+(link?
-    btn('查'+shortEvents[link]+'波次','wave|'+link)+btn('找触发框','waveBoxes|'+link):
+    (t3?btn('T3 与 D 组','eventLink|T3'):btn('查'+shortEvents[link]+'波次','wave|'+link))+btn('找触发框','waveBoxes|'+link):
     btn('全部判定','rule|event')+btn('敌我关系','rule|aggro'))+btn('站位试算','trial')+
-    btn(icon('person')+' 玩家实走','launch|map')+'</div>'
+    btn(icon('person')+(t3?' 实走 T3':' 玩家实走'),t3?'launch|t3edge':'launch|map')+'</div>'
   const {total,slice}=layerOptions()
   const entries=Object.keys(layers).filter(k=>total.has(k))
   const advanced=entries.filter(k=>extraLayers.includes(k)&&!state.layers.includes(k))
@@ -2852,6 +2984,7 @@ function fourthProbe(info){
 }
 function waveObjects(info){
   const {wave}=state
+  if(info.id==='T3'&&Object.hasOwn(t3Views,wave))return info.boxes
   if(wave==='boxes'||!info.points.length)return info.boxes
   if(wave==='both')return [...info.points,...info.boxes]
   if(wave==='b4')return [...itemsForZone(spawn('B4').zone).filter(filteredPoint),...data.patrols.filter(p=>p.way===5228)]
@@ -2881,6 +3014,51 @@ function eventGuide(info){
   return '<div class="card"><h3>触发位置 → 出生区域</h3><p>青色虚线从框中心连到各区域最近的候选点。数字是直线距离，AI 走法请用“试走”查看。</p>'+
     text+'</div>'
 }
+const t3Views={gate:'轮机舱门口',out:'上停机坪',return:'停机坪下'}
+function t3Guide(){
+  const page=state.wave
+  const intro=page==='gate'?'沿橙线穿过 34 号门，刚过门槛约 18 厘米，身体就会碰到 T3 的边。蓝线穿过对面的 46 号门，这一段绕开了框。':
+    page==='out'?'橙线从 34 号门出发，走约 1.68 米碰框。蓝线从 46 号门绕开，两路到楼梯汇合。沿这条路上到停机坪入口，回头就有机会看见平台外沿的 AI。':
+    page==='return'?'从 S1 往船头走，沿左舷下层外廊约 46.8 米会碰到 T3。若去程已经触发，经过这里不会再刷一组。':
+    '还没到停机坪就看见三小只？出轮机舱时，34 号门的门槛后面就能碰到 T3。队友走这边也算。'
+  return '<div class="card"><h3>去程就能碰到 T3</h3><div class="chips" style="margin-top:8px">'+
+    Object.entries(t3Views).map(([k,name])=>btn(name,'wmode|'+k,k===page)).join('')+'</div><p>'+intro+'</p>'+
+    '<div class="chips">'+btn('走 34 号门','launch|t3door')+btn('走 46 号门','launch|t3other')+btn('看平台视线','t3sight|edge')+'</div>'+
+    '<details><summary>门口、上楼与视线</summary>'+
+    '<p>用开门、站立胶囊，从轮机舱平台 Y 15.67 朝船尾直走。每隔 1 厘米换一个起点，能走穿 34 号门的 77 条测试线都碰框，46 号门的 76 条都绕开。这是几何对照。</p>'+
+    '<p>停机坪入口距平台跟随位 D·P1·1 约 62.4 米，站立视点能看通。D1 和 D2 隔着船楼。敌人走到平台边缘以后，视线会变。</p></details>'+
+    '<details><summary>其他楼层与波次依据</summary>'+
+    '<p>框高 10 米。三楼沿同一朝向按 W，左线约 4.28 米碰到 T3，起点右移 25 厘米后约 7.28 米先到等待区 #3574。下层通道脚下 Y 12.97，胶囊上端高于框底 Y 14.36，也能碰到。</p>'+
+    '<div class="chips">'+btn('三楼擦边','launch|t3edge')+btn('右移 25 cm','launch|t3pass')+btn('下层碰框','launch|t3low')+'</div>'+
+    '<p>45272 历史表和 49322 推导表都把 T3 连到 D 区。黑色部队 1＋2 人共用 D1、D2。100% 是满足条件后的波次概率。已激活的同一行会跳过后续通知。</p>'+
+    '<p>两表计时值均为 9999 秒，超过推导表的 50 分钟局时。全队从未碰框却在 D 区出现三人时，需要对照该局配置和首次出现位置。</p></details></div>'
+}
+function drawT3Route(model){
+  const gate=state.wave==='gate',back=state.wave==='return',{gate:main,other,side}=t3Tracks
+  const amber='#ffcd7b',blue='#85dbff'
+  const pin=(name,p,color)=>model.items.push(symbol(name,p,color))
+  model.lines.push(line(back?side:gate?main.slice(0,7):main,amber,3,[],true,true))
+  if(back){
+    pin('停机坪下 · S1',side[0],amber)
+    pin('回程碰框',[-15.60,15.96,-33.49],amber)
+  }else{
+    model.lines.push(line(gate?other.slice(0,9):other,blue,2.6,[5,4],true,true))
+    pin('34 号门',main[0],amber)
+    pin('46 号门',other[0],blue)
+    if(gate)pin('碰到 T3',[-6.1,15.67,-20.91],amber)
+    else{
+      pin('回看平台',t3Look.pos,blue)
+      pin('停机坪',main.at(-1),amber)
+    }
+  }
+}
+function t3Sight(which){
+  if(state.mode!=='sight')startTool('sight')
+  const target=which==='edge'?t3Flank():spawn(which)
+  state.at=[t3Look,{key:target.key,label:target.name,pos:target.pos}]
+  state.eye=1.55;state.target=1.05;state.iso=false
+  fitToolHeight();render(true)
+}
 function waveRoles(w){
   return Number(w.BossEscortAmount)>0&&typeof w.BossEscortType==='string'&&w.BossEscortType
     ?unique([w.BossName,w.BossEscortType]):[w.BossName]
@@ -2899,7 +3077,7 @@ function renderWave(info){
   const waveBtn=(text,key)=>btn(text,'wmode|'+key,state.wave===key)
   $('waveTools').innerHTML=(points.length?waveBtn('候选点','all'):'')+
     (boxes.length?waveBtn('触发框','boxes'):'')+(points.length&&boxes.length?waveBtn('一起看','both'):'')+(points.length?btn('站位试算','trial'):'')
-  $('eventGuide').innerHTML=state.wave==='both'?eventGuide(info):''
+  $('eventGuide').innerHTML=(id==='T3'?t3Guide():'')+(state.wave==='both'?eventGuide(info):'')
   $('composition').innerHTML=groups.map(({zone,entries,points},i)=>{
     const count=entries.some(w=>w.BossZone.includes(','))?'多区候选':waveCount(entries)
     return row(zoneTitle(zone),points.length?points.map(p=>p.name+(p.inDerived===false?'*':'')).join('  '):'场景中没有匹配点',
@@ -2912,7 +3090,7 @@ function renderWave(info){
     notes.push('有 '+conditional.length+' 条按概率判定。每条通过时才计入这一整组，范围按这些组全部未通过或全部通过计算。')
   }
   if(rules.length)notes.push('按触发时全图存活的同队真人分档。队友在船另一端也计入。')
-  if(boxes.length)notes.push(boxes.length+' 个入口发出这个事件。'+(boxes.length>1?'重复进入是否追加出人由波次处理决定。':''))
+  if(boxes.length)notes.push(boxes.length+' 个入口发出这个事件。'+(boxes.length>1?'多个入口共用事件名，已激活的同一行只执行一次。':''))
   if(!rows.length)notes.push('所选配置没有匹配这条事件的波次。')
   else if(!points.length)notes.push('这些记录的区域未匹配场景点位。')
   else notes.push('这个事件涉及 '+points.length+' 个候选位置。编制人数按每条主位和随从相加。')
@@ -2974,6 +3152,10 @@ function unmatchedText(){
 }
 function prepareWaveView(){
   const info=waveInfo()
+  if(info.id==='T3'&&Object.hasOwn(t3Views,state.wave)){
+    state.iso=state.wave!=='out';state.cut=state.iso?deckCut(3):23.17
+    return
+  }
   if(!info.points.length&&info.boxes.length)state.wave='boxes'
   if(state.wave.startsWith('zone:')&&!info.groups[+state.wave.slice(5)]?.points.length)state.wave='all'
   state.cut=state.wave.startsWith('probe:')?25.68:autoCut(waveObjects(info))
@@ -3119,12 +3301,13 @@ function explainBox(b){
       stern:'框在轮机舱入口附近。对应波次同时引用停机坪和停机坪下，受影响的位置都在船尾。',
       T1:'前舱有三个不同的入口框。它们发出同名事件，内置表将骑士和随从安排在 M 组。',
       T2:'玩家进入走廊另一端会发出 T2。两份内置表都没有把它连到 C 组。',
-      T3:'这个框在中后段的左侧。波次引用靠近炸药门的 D 组，触发者和出人位置相隔几十米。',
+      T3:'框底 Y 14.36，框顶 Y 24.36。中后段左侧好几层都能碰到。两份内置表把三人组放在约 41 米外的炸药门下方。',
       T4:'六楼左右各有一处入口。内置表将这一波安排在上层的 I1、I2 所在区域。'
     }
     html=noteRow('谁能触发','真人进入时触发，AI 经过和离开都不会发送事件。'+
-      (b.rules.length?'第一次匹配后，这个组件会锁定。':'该组件没有按人数事件的单次锁。'))+
+      (b.rules.length?'第一次匹配后，这个组件会锁定。':'再次进入会再发事件，已经激活的同一行只执行一次。'))+
       noteRow('接下来会怎样',info[b.event])+'<div class="card"><div class="head"><h3>'+esc(originName[state.source])+'</h3>'+tag('配置人数')+'</div>'
+    if(b.event==='T3')html+='<div class="chips">'+btn('轮机舱穿门对照','t3route|gate')+btn('走 34 号门','launch|t3door')+'</div>'
     if(b.rules.length)html+='<p>数的是全图存活同队真人，包括远处的队友。</p>'
     if(wavesFor(waveTable(),b.rules[0]?.EventName||b.event).length)
       html+='<div class="chips">'+btn('对照触发框和出生区','eventLink|'+b.event)+'</div>'
@@ -3179,6 +3362,7 @@ function explainPoint(b){
   if(b.categories){
     const text=zoneInfo[b.zone.slice(7)]?.[1]||''
     const spawnNotes={
+      D1:'框中心到 D1 约 40.9 米。',D2:'框中心到 D2 约 44.1 米。D2 下方的 T2 是另一个事件。',
       EH9:'在两段楼梯之间，Y 17.04 米。',EH10:'在上层楼梯口，和 EH2 平面相距不到半米，高度相差约一层。',EH2:'上方紧挨 EH10，侧视能分清两层。',
       T2:'与 T4 只相距约 21 厘米，两点有独立 GUID。放大可分开查看。',T4:'与 T2 只相距约 21 厘米，两点有独立 GUID。放大可分开查看。',
       B4:'距 B2 约 6.68 米。沿网格绕行的距离会更长。',K2:'从中央楼梯下行时，它离入口较远。波次表只指定厨房区，点位还要经过距离与占用检查。'
@@ -3544,6 +3728,10 @@ function blockerName(name){
 function sightPanel({a,b,rays,ray,start,fire}){
   prepareSight()
   let html='<div class="head"><h2>查视线</h2>'+btn('退出工具','exitProbe',false,'link')+'</div>'
+  if(a?.key==='t3-look'&&b){
+    html+='<div class="card"><h3>从停机坪入口回看</h3><p>保持观察点不动，比较平台边缘的巡逻跟随位和两个出生点。</p><div class="chips">'+
+      [['edge',t3Flank()],['D1',spawn('D1')],['D2',spawn('D2')]].map(([key,p])=>btn(p.name,'t3sight|'+key,b.key===p.key)).join('')+'</div></div>'
+  }
   if(sightError)return html+note(esc(sightError),'warn')+btn('重试加载','retrySight')
   if(!sightCast)html+=note('正在读取船上的视线碰撞体…')
   if(!b)html+='<p>点地面或出生标记。A 是观察者，B 是目标。可以先换楼层再选 B。</p>'+pointPicker(a)
@@ -3739,6 +3927,7 @@ function drawRelations(model,b){
       lines.push(edge)
     }
   }
+  if(!b&&state.tab==='waves'&&state.event==='T3'&&Object.hasOwn(t3Views,state.wave))drawT3Route(model)
   if(!b&&state.tab==='waves'&&state.wave==='both'){
     const links=eventLinks(items)
     for(const {b:box,to,d} of links){
@@ -3792,7 +3981,8 @@ function drawRelations(model,b){
   }
 }
 function mapModel(items,b,tool){
-  const model={items:items.slice(),selected:b,cut:state.cut,low:lower(),labels:state.labels,hull:state.hull,
+  const model={items:items.slice(),selected:b,cut:state.cut,low:lower(),labels:state.labels,density:state.density,hull:state.hull,
+    overview:!tool&&!b&&state.tab==='map'&&state.area==='all',
     surface:state.surface||state.tab==='rules'&&state.rule==='nav',pick:false,pan:state.pan,lines:[],spheres:[]}
   if(tool)drawTools(model,tool)
   else drawRelations(model,b)
@@ -3805,6 +3995,12 @@ function frameFor(model,b,tool){
   if(b&&state.showRange){
     const c=b.origin||b.pos,r=b.radius
     return {points:[c.map(v=>v-r),c.map(v=>v+r)],options:{...opt,pad:1.18,pitch:1.5707,min:r*2.3}}
+  }
+  if(!b&&!tool&&state.tab==='waves'&&state.event==='T3'&&Object.hasOwn(t3Views,state.wave)){
+    const gate=state.wave==='gate'
+    const points=gate?[[-8.1,15.67,-24.6],[8.1,15.67,-17.2]]:
+      state.wave==='out'?[...t3Tracks.gate,...t3Tracks.other]:t3Tracks.side
+    return {points,options:{yaw:gate||innerWidth<600?0:Math.PI/2,pitch:gate?1.34:1.17,pad:1.2,min:14}}
   }
   if(tool&&state.mode==='trial')return trialFrame(tool)
   if(tool?.ray){
@@ -3861,6 +4057,7 @@ function headerTitle(b,info){
   if(state.mode)return state.mode==='sight'?'静态视线':state.mode==='walk'?'导航试走':'位置判定'
   if(state.tab==='rules')return ruleGroups[state.rule][0]
   if(state.tab==='waves')return (state.wave==='b4'?'B4 推算':state.wave.startsWith('probe:')?'厨房选点':shortEvents[state.event])+' · '+(info.id||'无事件')
+  if(state.area==='all'&&!followsPreset())return '全船 · '+(state.layers.length===1?layers[state.layers[0]][0]:'自选图层')
   return regions[state.area][1]+(state.iso||!onPresetHeight(viewSpec())?'': ' · '+viewSpec()[0])
 }
 function render(fit=false,toTop=true){
@@ -3890,23 +4087,26 @@ function render(fit=false,toTop=true){
   $('status').textContent=[activeDeck(),tool?state.mode==='trial'?state.at.length+' 人 · '+tool.points.length+' 个候选':state.mode==='sight'?'三档高度 · 初始场景':'导航面示例':b?levelText(b):n?n+' 个出生候选'+(items.length>n?' · '+(items.length-n)+' 个其他标记':''):number(items.length)+' 条记录',
     !tool&&state.tab==='waves'?originName[state.source]:state.matched?'49322 表内点':''].filter(Boolean).join('　')
   if(driving)walkReadout(state.sim)
+  if(!$('displayPanel').hidden)displayOptions()
   for(const mode of ['locate','walk','sight','drive'])$(mode).classList.toggle('active',!!tool&&state.mode===mode)
-  $('pan').classList.toggle('active',!!state.pan)
+  setPan(state.pan)
   $('overlay').style.cursor=tool&&(!driving||state.sim.placing)?'crosshair':'grab'
   updateRail(b)
   currentModel=mapModel(items,b,tool)
-  const area=viewSpec()
-  const range=driving&&state.sim.foot?[state.sim.foot.pos[2]]:tool?.points?tool.points.map(t=>t.pos[2]):tool?.a?state.at.map(t=>t.pos[2]):!b&&state.tab!=='map'?list.flatMap(p=>p.size?p.corners.map(c=>c[2]):[p.pos[2]]):[]
-  const minZ=Math.min(...range),maxZ=Math.max(...range)
-  const z=range.length?(minZ+maxZ)/2:b?.pos[2]??(state.tab==='map'?area[4]:0)
-  const length=range.length?Math.max(8,maxZ-minZ):b?Math.max(b.size?.[2]||8,8):state.tab==='map'?area[6]:174
-  $('miniRange').setAttribute('x',clamp(92+z-length/2,2,176))
-  $('miniRange').setAttribute('width',Math.min(length,181-parseFloat($('miniRange').getAttribute('x'))))
   viewport.update(currentModel)
   lastFrame=frameFor(currentModel,b,tool)
   if(fit)resetCamera()
 }
+function setPan(on){
+  state.pan=on
+  if(currentModel)currentModel.pan=on
+  const el=$('pan'),title=on?'平移中 · 点击恢复旋转':'切换平移 · 也可右键或 Shift 拖动'
+  el.classList.toggle('active',on)
+  el.setAttribute('aria-pressed',String(on))
+  el.title=title;el.setAttribute('aria-label',title)
+}
 function resetCamera(){
+  setPan(false)
   viewport.fit(lastFrame.points,lastFrame.options)
 }
 let toastId
@@ -3917,10 +4117,10 @@ function toast(msg){
 }
 function setAngle(key){
   const angle={flat:1.5707,oblique:1.13,side:.035}[key]
-  if(driveActive())return viewport.rotate(viewport.pose.yaw,angle)
-  if(key==='side'||Math.abs(viewport.pose.pitch)<.1){
-    viewport.fit(lastFrame.points,{...lastFrame.options,yaw:Math.PI/2,pitch:angle})
-  }else viewport.rotate(key==='flat'?Math.PI/2:1.28,angle)
+  setPan(key==='flat')
+  if(state.pan)toast('俯视平移中 · 点十字箭头或按 Esc 恢复旋转')
+  const yaw=driveActive()||!viewport.fitted?viewport.pose.yaw:key==='oblique'?1.28:Math.PI/2
+  viewport.rotate(yaw,angle)
 }
 function runSample(from,to){
   const a=snapMarker(spawn(from)), b=snapMarker(spawn(to))
@@ -3934,11 +4134,16 @@ function action(value){
   switch(key){
     case 'drive':return driveAction(...value.split('|').slice(1))
     case 'launch':
+      if(t3Starts.includes(arg))return openDrive({preset:arg})
       if(arg==='stairs')return openDrive()
       if(arg==='trial')return openDrive({preset:'',pos:state.at[0].pos,mates:state.at.slice(1).map(t=>({pos:t.pos,label:t.label}))})
       if(arg==='point')return openDrive({preset:'',pos:b.pos})
       if(arg==='box')return openDrive({preset:String(b.id)})
       return openDrive({preset:({engine:'3620',front:'3630',below:'3597',pad:'3597',door:'3651',corridor:'3686',upper:'3696'})[state.area]||'stairs'})
+    case 'density':
+      state.labels=arg!=='off'
+      if(state.labels)state.density=arg
+      return render(false,false)
     case 'back':return back()
     case 'area':return preset(arg)
     case 'atDeck':{
@@ -3955,6 +4160,8 @@ function action(value){
     case 'wave':return openWave(arg,+num)
     case 'waveBoxes':return openWave(arg,0,'boxes')
     case 'eventLink':return openWave(arg,0,'both')
+    case 't3route':return openWave('T3',0,arg)
+    case 't3sight':return t3Sight(arg)
     case 'wmode':return waveMode(arg)
     case 'tier':return openWave(state.event,+arg,state.wave==='b4'?'b4':state.wave.startsWith('probe:')?'all':state.wave)
     case 'rule':return openRule(arg)
@@ -4055,6 +4262,8 @@ function searchEntries(){
   function add(title,sub,keywords,action,color='',names=[]){
     entries.push({title,sub,keywords:normalize([title,sub,keywords].join(' ')),names:[title,...names].map(normalize),action,color})
   }
+  add('T3 · 轮机舱去停机坪','对比 34 号门与 46 号门两条路线','三小只 黑狐 碰框 轮机 去程 回程','t3route|gate','#ffcd7b',['34号门','46号门'])
+  add('T3 · 三人组与 D1、D2','对照中后段触发框和炸药门下方的两个出生点','三小只 黑狐 中后段左侧 T3 实走 擦边 废案 D组 3798','eventLink|T3','#74e7cf',['T3','三小只','D组'])
   add('玩家实走','四楼下楼，走进伟哥刷新框','WASD 自选起点 胶囊 碰撞 概率 实时 走路','launch|stairs')
   add('站位试算','给队伍摆位置，比较检查球','试刷 多人 选点 三人 距离 冷却 队友','trial')
   add('查视线','比较三个高度的首个遮挡','遮挡 视野 楼梯 视线 可见 LOS','sight')
@@ -4144,7 +4353,7 @@ function shareLink(){
     a:state.area,v:state.variant,t:state.tab,src:state.source==='local'?'derived':state.source,
     w:state.event,n:state.tier,f:state.wave,r:state.rule,role:state.role,
     cut:state.cut.toFixed(3),l:state.layers.join(','),i:+state.iso,m:+state.matched,
-    nav:+state.surface,h:+state.hull,labels:+state.labels,
+    nav:+state.surface,h:+state.hull,labels:+state.labels,density:state.density,
     camera:[...p.center,p.span,p.yaw,p.pitch].map(n=>n.toFixed(5)).join(',')
   })
   if(state.selected){q.set('p',state.selected);q.set('range',+state.showRange);q.set('rel',state.relation)}
@@ -4183,6 +4392,12 @@ function openViewFromHash(){
     return example(hash)
   }
   if(Object.hasOwn(ruleGroups,hash)){openRule(hash);historyViews.length=0;$('back').disabled=true;return}
+  if(['t3-event','t3-route','t3-look'].includes(hash)){
+    state.area='door'
+    openWave('T3',0,hash==='t3-event'?'both':'gate',false)
+    if(hash==='t3-look')t3Sight('edge')
+    return
+  }
   if(hash==='events'){openRule('event');historyViews.length=0;$('back').disabled=true;return}
   if(hash==='b4'||hash==='k2'){
     state.source='archive'
@@ -4211,12 +4426,13 @@ function openViewFromHash(){
   if(!waveInfo().rules[state.tier])state.tier=0
   state.rule=pick('r',Object.keys(ruleGroups),'event')
   state.role=pick('role',Object.keys(roleNames),'bossWedge')
-  state.wave=pick('f',['all','boxes','both',...waveInfo().groups.map((_,i)=>'zone:'+i),
+  state.wave=pick('f',['all','boxes','both',...(state.event==='T3'?Object.keys(t3Views):[]),...waveInfo().groups.map((_,i)=>'zone:'+i),
     ...(state.event==='wedges'?(state.tier?['b4']:['b4','probe:A','probe:B','probe:G00','probe:G17','probe:G24','probe:door']):[])],'all')
   state.cut=numeric('cut',7,79,deckCut(viewSpec()[1]))
   state.layers=(q.get('l')??viewSpec()[7].replaceAll(' ', ',')).split(',').filter(k=>Object.hasOwn(layers,k))
   state.iso=q.get('i')==='1';state.matched=q.get('m')==='1';state.surface=q.get('nav')==='1'
   state.hull=q.get('h')!=='0';state.labels=q.get('labels')!=='0'
+  state.density=pick('density',['auto','sparse','detail'],'auto')
   if(q.get('tool')==='drive')return decodeWalk(q)
   state.mode=pick('tool',['walk','locate','sight','trial'],'')
   if(state.mode){
@@ -4230,6 +4446,7 @@ function openViewFromHash(){
     state.at=(q.get('points')||'').split('/').slice(0,state.mode==='locate'?1:state.mode==='trial'?10:2).map((p,i)=>{
       const v=p.split(',').map(Number)
       if(v.length!==3||!v.every(Number.isFinite))return null
+      if(state.mode==='sight'&&keys[i]==='t3-look'&&distance(t3Look.pos,v)<.001)return t3Look
       const b=byKey.get(keys[i]), named=state.mode==='trial'?trialPositions.get(keys[i]):b&&!b.size&&snapMarker(b)
       return named&&distance(named.pos,v)<.001?named:nav.snap(v)
     }).filter(Boolean)
@@ -4264,6 +4481,23 @@ function fullMap(){
     $('full').classList.toggle('active',$('shell').classList.contains('wideMap'))
   }
 }
+const densityModes={
+  auto:['自动','远景合并区域名称。放大后展开点名，优先保留出生点和触发框。'],
+  sparse:['精简','减少标签和引线。所有点位仍可点选。'],
+  detail:['详细','展开各个点名，空间不足时放大查看。'],
+  off:['隐藏','只显示选中或悬停的名称。']
+}
+function displayOptions(){
+  const mode=state.labels?state.density:'off'
+  $('densityButtons').innerHTML=Object.entries(densityModes).map(([k,[label]])=>btn(label,'density|'+k,k===mode)).join('')
+  $('densityHint').textContent=densityModes[mode][1]
+  $('densityCount').textContent=viewport.densityText
+}
+function showDisplay(open){
+  $('displayPanel').hidden=!open
+  $('displayToggle').setAttribute('aria-expanded',String(open))
+  if(open)displayOptions()
+}
 function controls(){
   walkControls()
   document.querySelectorAll('[data-icon]').forEach(b=>{
@@ -4287,6 +4521,13 @@ function controls(){
       e.preventDefault();focusResult(resultIndex+(e.key==='ArrowDown'?1:-1))
     }else if(e.key==='Enter'){e.preventDefault();chooseResult(resultIndex)}
   }
+  $('displayToggle').onclick=()=>showDisplay($('displayPanel').hidden)
+  $('displayShortcut').onclick=()=>showDisplay(true)
+  $('closeDisplay').onclick=()=>{showDisplay(false);$('displayToggle').focus()}
+  $('easeCamera').checked=!matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.addEventListener('pointerdown',e=>{
+    if(!$('displayPanel').hidden&&!e.target.closest('#displayPanel,#displayToggle,#displayShortcut'))showDisplay(false)
+  })
   $('moreLayers').onclick=()=>{state.more=!state.more;mapPanel(currentItems)}
   $('clearLayers').onclick=()=>{state.layers=[];state.surface=false;render(false,false)}
   $('defaultLayers').onclick=()=>{state.layers=viewSpec()[7].split(' ');state.surface=false;render(false,false)}
@@ -4317,13 +4558,25 @@ function controls(){
   for(const key of ['flat','side','oblique'])$(key).onclick=()=>setAngle(key)
   $('plus').onclick=()=>viewport.zoom(.76)
   $('minus').onclick=()=>viewport.zoom(1/.76)
-  $('pan').onclick=()=>{state.pan=!state.pan;render(false,false)}
+  $('pan').onclick=()=>{
+    setPan(!state.pan)
+    toast(state.pan?'拖动平移 · 再点十字箭头恢复旋转':'拖动旋转 · 右键或双指平移')
+  }
   for(const key of ['locate','walk','sight'])$(key).onclick=()=>state.mode===key?action('exitProbe'):startTool(key)
   $('mini').onclick=e=>{
     const rect=$('mini').querySelector('svg').getBoundingClientRect()
     const z=(e.clientX-rect.left)/rect.width*184-92
     const key=z<-44?'pad':z<-25?'below':z<3?'engine':z<11?'corridor':z<20?'door':z<49?'wedge':'front'
     if(driveActive()&&state.sim.placing)return walkArea(key)
+    if(state.mode){
+      if(driveActive()){
+        pauseWalk(state.sim);state.sim.view='look'
+        render(false,false)
+      }
+      const p=viewport.pose
+      p.center[2]=clamp(z,-85,85)
+      return viewport.setPose(p,true)
+    }
     preset(key,key==='front'?2:key==='below'?2:0)
   }
   let slicePending=0
@@ -4339,7 +4592,9 @@ function controls(){
     if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey||$('appHelp').open)return
     if(e.key==='Escape'){
       e.preventDefault()
-      if(document.activeElement===$('search')||!$('results').hidden){hideSearch();$('search').blur()}
+      if(!$('displayPanel').hidden){showDisplay(false);$('displayToggle').focus()}
+      else if(document.activeElement===$('search')||!$('results').hidden){hideSearch();$('search').blur()}
+      else if(state.pan){setPan(false);toast('已恢复拖动旋转')}
       else if(driveActive()&&state.sim.placing&&state.sim.foot)driveAction('cancel')
       else if($('shell').classList.contains('wideMap'))fullMap()
       else if(historyViews.length||selected()||state.mode)back()
@@ -4353,9 +4608,41 @@ function controls(){
   })
   window.addEventListener('hashchange',openViewFromHash)
 }
-// Each approach starts outside its target. Hold W in the initial view to cross it.
+// Reduced polylines from capsule walks, sampled and checked in verify-map.cjs.
+// The alternate entrance joins the shared stairs. The return segment starts on the lower deck.
+const t3Tracks={
+  gate:[
+    [-6.1,15.66,-19.35],[-6.1,15.76,-20.63],[-6.1,15.67,-21.59],[-3.86,15.67,-21.59],[-3.41,15.67,-22.04],
+    [-2.77,15.67,-22.04],[-2.09,15.67,-21.36],[1.43,18.37,-21.36],[3.03,18.37,-21.36],[1.75,18.37,-21.36],
+    [1.75,18.37,-22],[1.53,18.37,-22.23],[-0.19,18.37,-22.25],[-0.42,18.37,-22.48],[-1.06,18.37,-22.48],
+    [-1.29,18.37,-22.26],[-2.14,18.37,-22.27],[-2.37,18.37,-22.04],[-2.37,18.37,-21.72],[-2.14,18.37,-21.5],
+    [-1.82,18.47,-21.48],[1.38,21.05,-21.47],[1.7,21.07,-21.47],[1.72,21.07,-25.31],[1.04,21.07,-25.99],
+    [1.04,21.07,-26.63],[-0.16,21.07,-27.58],[-0.23,21.07,-30.74],[-0.68,21.07,-31.2],[-0.69,21.07,-36.95],
+    [-0.83,21.15,-37.17],[-0.94,21.07,-37.76],[-0.66,21.07,-37.82],[0.02,21.07,-38.5],[0.98,21.07,-38.5],
+    [2.11,21.07,-39.63],[2.35,21.07,-40.78],[2.35,21.07,-42.06],[0.54,21.07,-43.87],[0.54,21.07,-45.15],
+    [0.08,21.07,-45.61],[0.08,21.07,-45.93],[-2.18,21.07,-48.19],[-5.38,21.07,-48.19],[-6.96,21.09,-49.77],
+    [-11.04,21.1,-53.85],[-11.36,21.12,-53.85],[-11.36,21.11,-54.17],[-12.71,21.07,-55.52],[-12.51,21.08,-55.72],
+    [-12.19,21.09,-55.72],[-12.38,21.07,-56.28],[-12.39,21.07,-60.12],[-8.77,21.07,-63.74],[-8.77,21.07,-66.3],
+    [-7.86,21.07,-67.21],[-7.86,21.07,-67.85],[-7.64,21.07,-68.07]],
+  other:[
+    [6.1,15.66,-19.35],[6.1,15.76,-20.63],[6.1,15.67,-21.59],[3.86,15.67,-21.59],[3.41,15.67,-22.04],
+    [1.81,15.67,-22.04],[1.39,15.67,-22.26],[-2.17,15.67,-22.27],[-2.35,15.67,-21.75],[-2.15,15.67,-21.51],
+    [-1.52,16.02,-21.48]],
+  side:[
+    [-1.53,15.96,-69.02],[-10.17,15.96,-69.02],[-10.17,15.96,-64.54],[-10.4,15.96,-64.31],[-10.26,15.96,-63.44],
+    [-12.22,15.96,-61.37],[-12.22,15.96,-55.29],[-13.38,15.96,-54.23],[-13.38,15.96,-53.59],[-13.61,15.96,-53.36],
+    [-13.61,15.96,-52.72],[-14.06,15.96,-52.27],[-14.06,15.96,-47.47],[-15.42,15.96,-46.11],[-15.39,15.96,-45.22],
+    [-15.15,15.96,-45.01],[-15.15,15.96,-36.69],[-15.6,15.96,-36.23],[-15.6,15.96,-31.75],[-15.73,15.96,-31.2],
+    [-15.73,15.96,-19.36]]
+}
+const t3Look={key:'t3-look',label:'停机坪入口',pos:[-6.96,21.09,-49.77]}
+const t3Flank=()=>data.slots.find(p=>p.parent===5835&&p.index===1)
+// Hold W in the initial view. Door 46 is the negative control for the T3 trigger.
 // Coordinates are examples on the player collision meshes. The last number is yaw / 90°.
 const approaches={
+  t3door:[-6.1,15.67,-19.35,2],t3other:[6.1,15.67,-19.35,2],
+  t3low:[-3.50,12.97,-22.25,1],t3side:[-15.75,15.96,-35.75,0],t3snow:[-7,21.07,-35.75,0],
+  t3edge:[-5.75,23.77,-34,0],t3pass:[-5.50,23.77,-34,0],
   stairs:[-2.10,26.47,39.20,-1],rail:[-2.10,26.47,39.48,-1],
   3516:[-2.14,26.47,39.37,3],3524:[-6.32,23.77,20.42,0],3533:[-3.45,23.77,29.44,0],
   3567:[-6.4,23.77,40.93,0],3574:[-.94,21.07,-29.02,0],3580:[10.73,15.67,-69.37,0],
@@ -4371,11 +4658,15 @@ const approaches={
   3789:[6.46,23.77,30.74,0],3795:[6.45,31.87,16.6,0],3798:[-12,18.37,-35.85,0],
   3804:[-7.51,15.67,-77.6,0]
 }
-const walkNames={stairs:'四楼下楼 · Z 39.20',rail:'四楼下楼 · Z 39.48',3651:'三楼沿炸药门方向'}
+const walkNames={stairs:'四楼下楼 · Z 39.20',rail:'四楼下楼 · Z 39.48',3651:'三楼沿炸药门方向',
+  t3door:'34 号门 · EH7 侧',t3other:'46 号门 · EH1 侧',
+  t3low:'轮机舱边 · Y 12.97',t3side:'外舷下层 · Y 15.96',3798:'左侧甲板 · Y 18.45',
+  t3snow:'上层通道 · Y 21.07',t3edge:'三楼擦边 · X −5.75',t3pass:'三楼绕过 · X −5.50'}
+const t3Starts=['t3door','t3other','t3low','t3side','3798','t3snow','t3edge','t3pass']
 const percent=p=>p==null?'待定':+(100*p).toFixed(1)+'%'
 const driveColor=(r,f)=>!f.supported?'#bad8f6':f.forced&&r.first?'#ffcf73':r.clear?'#84ffd4':'#ff97a8'
 const driveActive=()=>state.mode==='drive'&&!selected()&&!!state.sim
-const goalFor=k=>k==='stairs'||k==='rail'?3651:+k||0
+const goalFor=k=>k==='stairs'||k==='rail'?3651:k==='t3pass'?3574:k==='t3other'?0:t3Starts.includes(k)?3798:+k||0
 const walkName=k=>walkNames[k]||byID(+k)?.title||'自选起点'
 const walkRadius=data.player.radius
 let deckMotion=null,loadingDeck=null
@@ -4574,12 +4865,14 @@ function drawDrive(model,info){
 }
 function describeContact(s,hit){
   const b=byID(hit.id)
+  if(hit.repeat&&b.event&&!b.rules.length)return '再次进入会再发 '+b.event+'。已激活的同一条波次会跳过这次通知。'
+  if(s.preset==='t3pass'&&hit.id===3574&&!s.log.some(t=>t.id===3798))return '这段路绕开了 T3。现在碰到的是 AI 等待区，真人经过只记录位置。'
   if(hit.repeat)return '这个开关之前已经用过。再次进入只记位置，回到起点重走可重置。'
   if(hit.event){
     const text={wedges:'按同队存活人数选择伟哥波次，分别在厨房、三楼房间和四楼选点。',
       hides:'人在前舱碰框，黑狐在轮机舱 EH 组选点。',stern:'这次碰框会关联船尾停机坪和下方舱室。',
       T1:'前舱入口发出 T1，查看骑士与随从的 M 组。',T2:'走廊入口发出 T2。当前表里有对应记录时才会列出出生点。',
-      T3:'中后段入口发出 T3，关联炸药门下方的 D 组。',T4:'六楼入口发出 T4，查看七楼 I 组。'}
+      T3:'玩家碰到中后段左侧的 T3 框。'+(state.source==='local'?'下方按导入表核对。':'炸药门下方的 D 组有 3 人、2 个候选点。'),T4:'六楼入口发出 T4，查看七楼 I 组。'}
     return text[b.event]
   }
   if(b.kind==='move')return '按 AI 出发时所在的连接组筛选。第 '+b.group+' 组会尝试从 '+targets.length+' 个目标中随机选一个赶过去。发现敌人后，战斗可以打断调动。'
@@ -4679,7 +4972,7 @@ function walkConsequences(info){
   let html=''
   if(!main||s.placing){
     const placement=s.placing==='mate'?'给第 '+(s.mates.length+2)+' 号选位置':'给玩家选起点'
-    const heading=s.placing?placement:s.goal?'按住 W，走向'+byID(s.goal).title:'按住 WASD 开始移动'
+    const heading=s.placing?placement:s.preset==='t3other'?'按住 W，穿过 46 号门':s.preset==='t3door'?'按住 W，穿过 34 号门':s.preset==='t3pass'?'按住 W，沿 T3 外侧走向等待区':s.goal?'按住 W，走向'+byID(s.goal).title:'按住 WASD 开始移动'
     html+='<div class="walkHint"><strong>'+esc(heading)+'</strong><p>'+(s.placing?'右侧选楼层，点甲板或楼梯。可以先转到俯视，滚轮缩放。':
       'W 向屏幕上方走，A / D 横移，S 后退。Shift 加速，空格暂停，R 重走。')+'</p>'+
       (s.placing?'<div class="chips">'+driveBtn('全船俯视','ship')+(s.foot?driveBtn('取消','cancel'):'')+'</div>':'')+'</div>'
@@ -4757,9 +5050,10 @@ function walkSettings(s){
 function walkMenu(s){
   let items='<option value="" disabled '+(!s.preset?'selected':'')+'>自选起点 · 选择一条示例</option>'
   const option=(k,label)=>'<option value="'+k+'" '+(s.preset===String(k)?'selected':'')+'>'+esc(label)+'</option>'
-  items+='<optgroup label="四楼下楼">'+option('stairs',walkNames.stairs)+option('rail',walkNames.rail)+'</optgroup>'
+  items+='<optgroup label="四楼下楼">'+option('stairs',walkNames.stairs)+option('rail',walkNames.rail)+'</optgroup>'+
+    '<optgroup label="T3 · 五个高度与绕行对照">'+t3Starts.map(k=>option(k,'T3 · '+walkNames[k])).join('')+'</optgroup>'
   for(const key of ['event','move','release','stop','wait','rooms','grenade']){
-    items+='<optgroup label="'+layers[key][0]+'">'+data.boxes.filter(t=>t.layer===key).map(t=>
+    items+='<optgroup label="'+layers[key][0]+'">'+data.boxes.filter(t=>t.layer===key&&t.id!==3798).map(t=>
       option(t.id,walkName(t.id)+(key==='grenade'?' · '+areaName(t.region):' · #'+t.id))).join('')+'</optgroup>'
   }
   return '<select id="walkStart" aria-label="选择实走路线">'+items+'</select>'
@@ -4778,6 +5072,10 @@ function walkPanel(info){
   const panel=$('probePanel')
   panel.innerHTML='<div class="head"><h2>玩家实走</h2>'+tag(amount+' 人 · '+(s.shape==='capsule'?'胶囊':'外接框')+' · '+(s.terrain==='nav'?'AI 导航':'甲板'))+btn('退出','exitProbe',false,'link')+'</div>'+
     '<div class="walkTop">'+walkMenu(s)+driveBtn('选起点','place',s.placing==='start')+'</div>'+
+    (t3Starts.includes(s.preset)?'<div class="chips walkMeta">'+
+      (['t3edge','t3pass'].includes(s.preset)?driveBtn('三楼擦边','approach|t3edge',s.preset==='t3edge')+driveBtn('右移 25 cm','approach|t3pass',s.preset==='t3pass'):
+      driveBtn('34 号门','approach|t3door',s.preset==='t3door')+driveBtn('46 号门','approach|t3other',s.preset==='t3other'))+
+      btn('路线对照','t3route|gate')+'</div>':'')+
     '<div class="chips walkMeta">'+(!s.placing?driveBtn(pause+' <kbd>空格</kbd>','pause',false,s.paused?'primary':''):'')+
     driveBtn('重走 R','reset')+driveBtn('三人分站','team|3')+(s.mates.length?driveBtn('单人','team|1'):'')+'</div>'+
     '<div class="walkTabs">'+driveBtn('结果','page|result',s.page==='result')+driveBtn('记录 · '+s.log.length,'page|log',s.page==='log')+
@@ -4809,6 +5107,9 @@ function walkPanel(info){
 function walkReadout(s,blocked=false){
   const p=s.foot?.pos
   const status=s.placing?'选择地面':s.paused?'已暂停':blocked?'前方受阻':'可移动'
+  if(s.preset==='t3other'&&p&&!s.paused&&!s.placing){
+    $('walkHUD').textContent=p[2]<-21&&!s.log.some(t=>t.id===3798)?'已过 46 号门 · 未碰 T3':'46 号门 · 对照'
+  }
   const playerDeck=p&&deckFor(p[1])
   const deck=playerDeck>=6?deckName(playerDeck)+' · ':''
   $('status').textContent=status+'　'+(p?'玩家 '+deck+'Y '+p[1].toFixed(2)+' · '+s.meters.toFixed(2)+' m':'点选起点')
@@ -4866,6 +5167,7 @@ function driveAction(sub,val,extra){
     case 'pause':
       if(s.paused)return resumeWalk(s)
       pauseWalk(s);return render(false,false)
+    case 'approach':return startApproach(val)
     case 'reset':
       if(!s.origin)return startApproach('stairs')
       return walkOrigin(s.origin,s.mates,s)
@@ -5027,6 +5329,15 @@ function decodeWalk(q){
 async function init(){
   viewport=createMap(data,nav,{
     select(items){
+      if(items[0]?.members){
+        const {members,region}=items[0]
+        remember();resetSection()
+        state.area=region;state.variant=0
+        state.layers=unique(members.map(p=>p.layer));state.cut=autoCut(members);state.iso=false
+        render(false)
+        lastFrame={points:members.map(p=>p.pos),options:{yaw:1.32,pitch:1.13,pad:1.55,min:16}}
+        return resetCamera()
+      }
       if(driveActive())return walkHit(items)
       const list=items.filter(b=>b.key)
       if(list.length){revealPanel();choose(list[0],list.slice(1))}
