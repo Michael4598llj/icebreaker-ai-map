@@ -362,7 +362,7 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:12p
   <div class="head"><h2>读懂这张地图</h2><button id="closeHelp" class="icon" title="关闭" data-icon="close"></button></div>
   <p>先选区域和楼层，点一个标记看它的用途。右侧亮点标出当前区域有记录的楼层。3F 对应三层厨房，较低甲板直接标世界高度 Y，单位米。</p>
   <p><strong>转动与平移</strong>　斜视下拖动旋转，右键或按住 Shift 拖动平移。俯视下直接拖动平移。滚轮和双指以指向位置缩放。</p>
-  <p><strong>画质</strong>　区域地图 → 地图图层 → 画质。自动模式按设备速度调节画质。拖动时保留点位和框轮廓，停下后按缩放补细节。手机发热时可选「流畅」。想看清栏杆和设备边缘，选「精细」。图形加速暂停时仍可在简图上实走。</p>
+  <p><strong>画质</strong>　区域地图 → 地图图层 → 画质。自动模式根据缩放选择船体细节。平移和旋转时保持相同清晰度。手机发热时可选「流畅」。想看清栏杆和设备边缘，选「精细」。图形加速暂停时仍可在简图上实走。</p>
   <div class="chips" id="examples">
     <button data-example="drive">四楼下楼实走</button><button data-example="trial">单人和三人站位</button><button data-example="eh">轮机舱视线</button>
     <button data-example="hides">黑狐在哪触发</button><button data-example="walk">厨房走到四层</button>
@@ -1541,8 +1541,8 @@ function createMap(data,nav,actions){
   const nativeTouch=phone&&typeof window.GestureEvent==='function'
   const quality=$('quality'), notice=$('fallback')
   const hullMaterial=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,clippingPlanes:[cutPlane]})
-  // During interaction convert the baked RGB once per vertex, avoiding a full-screen pass.
-  const motionMat=new T.ShaderMaterial({
+  // Use vertex shading at every frame on low-power displays, including at rest.
+  const simpleMat=new T.ShaderMaterial({
     vertexColors:true,side:T.DoubleSide,uniforms:{cut:{value:0}},
     vertexShader:`
       varying vec3 tint;
@@ -1636,11 +1636,9 @@ function createMap(data,nav,actions){
   }
   const targetMs=1000/120
   let prevFrame=0,onTime=0,missed=0,richMotion=!phone,lightMotion=phone
-  let slowFrames=0,reduceResolution=false
   function interact(){
     if(!moving){
-      prevFrame=0;onTime=missed=slowFrames=0
-      reduceResolution=false
+      prevFrame=0;onTime=missed=0
       lightMotion=quality.value==='fast'||quality.value==='auto'&&!richMotion
       moving=true
       area.classList.add('moving')
@@ -1661,9 +1659,6 @@ function createMap(data,nav,actions){
       missed=dt>targetMs+2?missed+1:0
       if(onTime>=12)richMotion=true // upgrade at the start of the next gesture
       if(missed>=3){richMotion=false;lightMotion=true}
-      // A 60 Hz display may need lighter geometry without needing fewer pixels.
-      slowFrames=dt>1000/60+2?slowFrames+1:0
-      if(slowFrames>=3)reduceResolution=true
     }
     prevFrame=time
   }
@@ -1739,14 +1734,10 @@ function createMap(data,nav,actions){
     if(batch)lastScene=''
     view=model;hover=null;$('tip').hidden=true;invalidate()
   }
-  function hullDensity(fast,fine,light){
-    if(!phone&&!fast){
-      if(fine)return Math.min(Math.max(dpr,2),Math.sqrt(desktopPixels/(w*h)))
-      return moving&&reduceResolution?dpr*.75:dpr
-    }
+  function hullDensity(fast,fine){
+    if(!phone&&!fast)return fine?Math.min(Math.max(dpr,2),Math.sqrt(desktopPixels/(w*h))):dpr
     if(nativeTouch&&!fast&&w*h*dpr*dpr<=2000000)return dpr
-    const interactivePixels=light?(phone?115000:235000):(phone?350000:1050000)
-    const budget=moving?interactivePixels:fast?640000:fine?3200000:610000
+    const budget=fast?640000:fine?3200000:610000
     return Math.min(dpr,fast?1:fine?1.6:1.35,Math.sqrt(budget/(w*h)))
   }
   function drawScene(force){
@@ -1755,14 +1746,14 @@ function createMap(data,nav,actions){
     const plan=simplified()
     renderer.domElement.hidden=plan
     if(plan){lastScene='';return}
-    const light=moving&&lightMotion
-    const close=unit<(light?.013:.026)
+    // Only zoom and the selected quality affect hull detail. Panning never swaps meshes or shaders.
+    const light=!!batch?.hasVolumes&&moving&&lightMotion
     const fast=quality.value==='fast', fine=quality.value==='fine'
-    const layers=Math.min(hulls.length,targetLayers(),moving&&(phone||!fine)?(close?2:1):3)
-    const shade=layers>0&&!moving&&!fast&&(!phone||fine)&&renderer.capabilities.isWebGL2
-    const ratio=hullDensity(fast,fine,light)
+    const layers=Math.min(hulls.length,targetLayers())
+    const shade=layers>0&&!fast&&(!phone||fine)&&renderer.capabilities.isWebGL2
+    const ratio=hullDensity(fast,fine)
     const signature=[...pose.center,pose.yaw,pose.pitch,pose.span,w,h,view.cut,view.low,view.surface,
-      view.hull,layers,shade,ratio,moving,light].join(',')
+      view.hull,layers,shade,ratio,light].join(',')
     if(!force&&signature===lastScene)return
     lastScene=signature
     const canvas=renderer.domElement
@@ -1771,15 +1762,14 @@ function createMap(data,nav,actions){
     surface.visible=view.surface||!view.hull
     surface.material.opacity=view.hull?.33:.67
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    motionMat.uniforms.cut.value=view.cut*200
-    const nearFloor=light&&pose.pitch>.82?view.low-2.7:-Infinity
+    simpleMat.uniforms.cut.value=view.cut*200
     for(let i=0;i<hulls.length;i++){
       const group=hulls[i]
       group.visible=i<layers
       if(group.visible)for(const part of group.children){
         const bounds=part.userData.bounds
-        part.visible=bounds.min.y<=view.cut&&bounds.max.y>=nearFloor&&frustum.intersectsBox(bounds)
-        if(part.visible)part.material=moving?motionMat:hullMaterial
+        part.visible=bounds.min.y<=view.cut&&frustum.intersectsBox(bounds)
+        if(part.visible)part.material=shade?hullMaterial:simpleMat
       }
     }
     if(shade){
