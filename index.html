@@ -1846,11 +1846,14 @@ function createMap(data,nav,actions){
   }
   const compass=Array.from($('bearing').children,p=>new Path2D(p.getAttribute('d')))
   function drawInstruments(){
-    const half=.5*unit*(availW*Math.abs(Math.sin(pose.yaw))+availH*Math.abs(Math.cos(pose.yaw))*Math.sin(pose.pitch))
-    const start=clamp(92+pose.center[2]-half,2,177),end=clamp(92+pose.center[2]+half,start+4,181)
-    const range=$('miniRange')
-    range.setAttribute('x',start.toFixed(1))
-    range.setAttribute('width',(end-start).toFixed(1))
+    // A hidden SVG write still invalidates layout every frame in mobile WebKit.
+    if($('mini').offsetWidth){
+      const half=.5*unit*(availW*Math.abs(Math.sin(pose.yaw))+availH*Math.abs(Math.cos(pose.yaw))*Math.sin(pose.pitch))
+      const start=clamp(92+pose.center[2]-half,2,177),end=clamp(92+pose.center[2]+half,start+4,181)
+      const range=$('miniRange')
+      range.setAttribute('x',start.toFixed(1))
+      range.setAttribute('width',(end-start).toFixed(1))
+    }
     const scale=[.2,.5,1,2,5,10,20,50,100,200].find(n=>n/unit>=Math.min(58,w*.12))||200
     const length=scale/unit,bar=$('scale'),needle=$('bearing')
     const north=project(pose.center.map((v,i)=>i===2?v+1:v))
@@ -3018,7 +3021,7 @@ const t3Views={gate:'轮机舱门口',out:'上停机坪',return:'停机坪下'}
 function t3Guide(){
   const page=state.wave
   const intro=page==='gate'?'沿橙线穿过 34 号门，刚过门槛约 18 厘米，身体就会碰到 T3 的边。蓝线穿过对面的 46 号门，这一段绕开了框。':
-    page==='out'?'橙线从 34 号门出发，走约 1.68 米碰框。蓝线从 46 号门绕开，两路到楼梯汇合。沿这条路上到停机坪入口，回头就有机会看见平台外沿的 AI。':
+    page==='out'?'橙线从 34 号门出发，走约 1.7 米碰框。蓝线从 46 号门绕开，两路到楼梯汇合。沿这条路上到停机坪入口，回头就有机会看见平台外沿的 AI。':
     page==='return'?'从 S1 往船头走，沿左舷下层外廊约 46.8 米会碰到 T3。若去程已经触发，经过这里不会再刷一组。':
     '还没到停机坪就看见三小只？出轮机舱时，34 号门的门槛后面就能碰到 T3。队友走这边也算。'
   return '<div class="card"><h3>去程就能碰到 T3</h3><div class="chips" style="margin-top:8px">'+
